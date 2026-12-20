@@ -7,9 +7,8 @@ import json
 from pathlib import Path
 from typing import Any, Final
 
-import Part
-
 import FreeCAD as App
+import Part
 
 VOLUME_DIGITS: Final = 2
 AREA_DIGITS: Final = 1

@@ -7,9 +7,8 @@ from collections.abc import Callable
 from pathlib import Path
 from typing import Any, Final
 
-from fc_data import SHEET, Data, expr, num, xyz
-
 import FreeCAD as App
+from fc_data import SHEET, Data, expr, num, xyz
 
 STL_DEFLECTION: Final = 0.01
 """mm。粗いと曲面が波打って刷られる。"""

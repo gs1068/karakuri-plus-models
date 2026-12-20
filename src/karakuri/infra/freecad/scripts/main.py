@@ -18,11 +18,10 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 import fc_recipe
 import fc_scene
+import FreeCAD as App
 from fc_body import all_view, body_view, export, save
 from fc_data import Data, read
 from fc_fingerprint import fingerprint
-
-import FreeCAD as App
 
 
 def _recipe(out: Path, data: Data, parts: dict[str, Any]) -> list[str]:

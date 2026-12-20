@@ -6,12 +6,11 @@ import math
 from collections.abc import Callable
 from typing import Any, Final
 
+import FreeCAD as App
 import Part
 import Sketcher
 from fc_body import Builder, attach, placement
 from fc_data import Data, expr, num
-
-import FreeCAD as App
 
 V = App.Vector
 NORMAL: Final = V(0, 0, 1)

@@ -66,6 +66,10 @@ ignore = [
 "vulture_whitelist.py" = ["F821", "B018"]
 "src/karakuri/infra/freecad/scripts/*.py" = ["ANN401"]  # FreeCAD の物に型が無い
 
+[tool.ruff.lint.isort]
+# macOS は大文字小文字を区別しないので、FreeCAD を src/karakuri/infra/freecad と取り違えて並び順が CI と変わる
+known-third-party = ["FreeCAD", "FreeCADGui", "Part", "Sketcher"]
+
 [tool.ruff.lint.pydocstyle]
 convention = "google"
 

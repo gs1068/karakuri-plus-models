@@ -6,11 +6,10 @@ from collections.abc import Callable
 from itertools import combinations
 from typing import Any, Final
 
+import FreeCAD as App
 import Part
 from fc_body import placement
 from fc_data import Data, xyz
-
-import FreeCAD as App
 
 Shape = Any
 

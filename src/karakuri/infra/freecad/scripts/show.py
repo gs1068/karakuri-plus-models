@@ -7,9 +7,8 @@ import json
 import os
 from pathlib import Path
 
-import FreeCADGui as Gui
-
 import FreeCAD as App
+import FreeCADGui as Gui
 
 order = json.loads(Path(os.environ["KARAKURI_SHOW"]).read_text(encoding="utf-8"))
 doc = App.openDocument(order["file"])

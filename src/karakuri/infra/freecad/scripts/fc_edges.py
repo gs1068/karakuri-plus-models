@@ -6,11 +6,10 @@ import math
 from collections.abc import Callable
 from typing import Any, Final
 
+import FreeCAD as App
 import Part
 from fc_body import Builder
 from fc_data import ON, Data, xyz
-
-import FreeCAD as App
 
 PARALLEL: Final = 1 - 1e-9
 """向きの内積がこれより大きければ平行。"""

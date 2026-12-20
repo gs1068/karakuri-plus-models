@@ -1,0 +1,19 @@
+"""{title}の値と判断。"""
+
+from karakuri.domain.decision import Open
+from karakuri.domain.make.fdm import Fdm, Printer
+from karakuri.domain.model import Model
+
+MODEL = Model(title="{title}", summary="")
+
+NOZZLE = Open("ノズルの径を決める")
+MATERIAL = Open("素材を決める")
+SHEET = Open("造形面のシートを決める")
+
+MAKE = Fdm(
+    printer=Printer.DUAL_NOZZLE,
+    nozzle=NOZZLE,
+    material=MATERIAL,
+    sheet=SHEET,
+    plates=(),
+)

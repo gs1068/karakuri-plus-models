@@ -1,0 +1,123 @@
+# 入口はここだけ。シェルスクリプトを増やさない
+version: "3"
+
+silent: true
+
+vars:
+  FREECAD_APP: /Applications/FreeCAD.app
+  FREECAD: "{{.FREECAD_APP}}/Contents/Resources/bin/freecadcmd"
+  BAMBU_STUDIO_APP: /Applications/BambuStudio.app
+
+env:
+  PYTHONHASHSEED: "0"
+  FREECAD_APP: "{{.FREECAD_APP}}"
+  BAMBU_STUDIO_APP: "{{.BAMBU_STUDIO_APP}}"
+
+tasks:
+  default:
+    cmds: [task --list]
+
+  setup:
+    desc: 依存を入れ、コミット前の検査を有効にする
+    cmds:
+      - uv sync --group dev
+      - uv run pre-commit install
+      - task: doctor
+
+  doctor:
+    desc: 外の道具が揃っているか
+    cmds:
+      - |
+        ng=0
+        printf 'uv       : '; uv --version || ng=1
+        printf 'FreeCAD  : '; [ -x "{{.FREECAD}}" ] && echo あり || { echo 見つからない; ng=1; }
+        printf 'Bambu    : '; [ -d "{{.BAMBU_STUDIO_APP}}" ] && echo あり || { echo 見つからない; ng=1; }
+        exit $ng
+
+  check:
+    desc: 検査を全部（pre-commit を全ファイルに＋テスト）
+    cmds:
+      - uv run pre-commit run --all-files
+      - uv run pytest
+
+  tbd:
+    desc: 未決（【TBD】）の一覧
+    cmds:
+      - uv run python -m karakuri.app.tbd
+
+  new:
+    desc: "モデルのひな形を作る（task new -- <名前> <題>）"
+    cmds:
+      - uv run python -m karakuri.app.new {{.CLI_ARGS}}
+
+  values:
+    desc: "値と判断の一覧（task values -- [モデル]）"
+    cmds:
+      - uv run python -m karakuri.app.values {{.CLI_ARGS}}
+
+  shape:
+    desc: "刷る前の形の検査（task shape -- [モデル]）。build/<モデル>/*.stl を刷る向きのまま測る"
+    cmds:
+      - uv run python -m karakuri.app.shape {{.CLI_ARGS}}
+
+  print:
+    desc: "刷る条件の入った 3MF と .gcode.3mf を作る（task print -- <モデル>）。build/<モデル>/*.stl を並べる"
+    cmds:
+      - uv run python -m karakuri.app.print_model {{.CLI_ARGS}}
+
+  print:open:
+    desc: "刷るファイルを Bambu Studio で開く（task print:open -- <モデル>）。開いていれば閉じてから"
+    cmds:
+      - uv run python -m karakuri.app.print_open {{.CLI_ARGS}}
+
+  print:freeze:
+    desc: Bambu の標準のシステムプリセットを凍結し直す（Bambu Studio を上げたとき）
+    cmds:
+      - uv run python -m karakuri.app.print_freeze
+
+  cad:
+    desc: "FreeCAD で組み、build/<モデル>/ に FCStd・STL・STEP を出す（task cad -- [モデル…]・省けば全部）。入力が前に通ったときと同じモデルは組み直さない"
+    cmds:
+      - uv run python -m karakuri.app.cad {{.CLI_ARGS}}
+      # FreeCAD は失敗しても終了コードを返さない。判定は記録（build/cad.log）で
+      - KARAKURI_JOBS="{{.ROOT_DIR}}/build/cad.jobs" "{{.FREECAD}}" src/karakuri/infra/freecad/scripts/main.py < /dev/null > /dev/null 2>&1 || true
+      - cat build/cad.log
+      - grep -q '^終わり$' build/cad.log
+      - "! grep -qE '止まった|干渉' build/cad.log"
+
+  cad:open:
+    desc: "組んだ FCStd を FreeCAD で 1 つだけ開く（task cad:open -- <モデル> [部品]）。開いていれば閉じてから"
+    cmds:
+      - uv run python -m karakuri.app.cad_open {{.CLI_ARGS}}
+
+  cad:verify:
+    desc: 入力の変わったモデルを組み直し、形と組み方の指紋が基準（tests/golden/）と同じか確かめる
+    cmds:
+      - task: cad
+      - uv run pytest -m freecad -n 0
+
+  golden:update:
+    desc: 入力の変わったモデルを組み直し、指紋を基準（tests/golden/）にする。形の変化を認めたときだけ
+    cmds:
+      - task: cad
+      - uv run python -m karakuri.app.golden
+
+  strength:
+    desc: "掛けて使う部品の強度（task strength -- [モデル]）。NG か未定があれば失敗"
+    cmds:
+      - uv run python -m karakuri.app.strength {{.CLI_ARGS}}
+
+  fem:
+    desc: "断面の FEM で応力の集中を見る（task fem -- [モデル]）。NG か未定があれば失敗"
+    cmds:
+      - uv run python -m karakuri.app.fem {{.CLI_ARGS}}
+
+  cad:show:
+    desc: "組み上がりを色を付けて FreeCAD で開く（task cad:show -- <モデル>）。開いている FreeCAD は閉じてから"
+    cmds:
+      - uv run python -m karakuri.app.cad_show {{.CLI_ARGS}}
+
+  readme:
+    desc: "README の台帳を書き直す。モデルごとに絵を撮り（部品が変わったときだけ）、刷る時間と重さを docs/models/ に写す"
+    cmds:
+      - uv run python -m karakuri.app.readme

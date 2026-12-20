@@ -1,0 +1,10 @@
+The JSON files in this directory are system presets of Bambu Studio,
+frozen with their inheritance resolved (task print:freeze), and the defaults
+that Bambu Studio applies when a preset does not set a key.
+
+Bambu Studio: https://github.com/bambulab/BambuStudio
+Copyright (c) Bambu Lab. Licensed under the GNU Affero General Public License
+v3.0 (AGPL-3.0): https://www.gnu.org/licenses/agpl-3.0.html
+
+They are kept unmodified. The rest of this repository is not a derivative of
+Bambu Studio; see LICENSE and LICENSE-MODELS.

@@ -1,0 +1,18 @@
+!AGENTS.md
+!CLAUDE.md
+
+.DS_Store
+.vscode/
+.idea/
+
+__pycache__/
+.venv/
+.pytest_cache/
+.ruff_cache/
+.mypy_cache/
+*.egg-info/
+
+# 生成物（STL・3MF・FCStd・絵）。配った版は GitHub Releases に置く
+build/
+.task/
+scratch/

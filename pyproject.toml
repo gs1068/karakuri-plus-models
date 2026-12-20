@@ -1,0 +1,147 @@
+[project]
+name = "karakuri-plus-models"
+version = "0.1.0"
+description = "KARAKURI + の 3D モデル。値と判断をコードに置き、形と作る条件を生成する"
+license = "MIT AND CC-BY-NC-SA-4.0 AND AGPL-3.0-only"
+license-files = ["LICENSE", "LICENSE-MODELS", "src/karakuri/infra/bambu/presets/NOTICE"]
+requires-python = ">=3.14"
+dependencies = [
+    "mitsuba>=3.9.1",
+    "numpy>=2.5.5",
+    "scipy>=1.18.1",
+    "shapely>=2.2.0",
+    "trimesh>=5.2.5",
+]
+
+[dependency-groups]
+dev = [
+    "deptry>=0.23",
+    "import-linter>=2.1",
+    "mypy>=1.14",
+    "pre-commit>=4.0",
+    "pylint>=3.3",
+    "pytest>=8.0",
+    "pytest-xdist>=3.8.0",
+    "ruff>=0.8",
+    "types-shapely>=2.2.0.20261204",
+    "vulture>=2.14",
+]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/karakuri", "src/catalog", "src/models"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = ["tests"]
+addopts = "-q --strict-markers --strict-config -n auto --dist loadfile -m 'not freecad'"
+markers = ["freecad: FreeCAD で組む（task cad:verify が -m freecad で回す）"]
+filterwarnings = ["error"]
+
+[tool.ruff]
+line-length = 96
+target-version = "py314"
+src = ["src", "tests"]
+
+[tool.ruff.per-file-target-version]
+# FreeCAD 同梱の Python で動く
+"src/karakuri/infra/freecad/scripts/*.py" = "py311"
+
+[tool.ruff.lint]
+select = [
+    "F", "E", "W", "I", "N", "UP", "B", "A", "C4", "SIM", "RET", "ARG",
+    "PTH", "SLF", "C901", "PL", "RUF", "ANN", "D",
+]
+ignore = [
+    "D105", "D203", "D213", "D401", "D415",
+    "RUF001", "RUF002", "RUF003",  # 日本語の全角記号
+    "PLC2401", "PLC2403",          # 日本語のテスト名
+]
+
+[tool.ruff.lint.per-file-ignores]
+"tests/**" = ["PLR2004", "N802", "D100", "D102", "D103", "D104"]
+"vulture_whitelist.py" = ["F821", "B018"]
+"src/karakuri/infra/freecad/scripts/*.py" = ["ANN401"]  # FreeCAD の物に型が無い
+
+[tool.ruff.lint.pydocstyle]
+convention = "google"
+
+[tool.ruff.lint.pylint]
+max-args = 6
+max-positional-args = 6
+max-branches = 8
+max-statements = 30
+
+[tool.ruff.lint.mccabe]
+max-complexity = 8
+
+[tool.ruff.lint.pycodestyle]
+max-line-length = 110
+
+[tool.mypy]
+python_version = "3.14"
+files = ["src", "tests"]
+mypy_path = ["src", "tests"]
+explicit_package_bases = true
+strict = true
+pretty = true
+# FreeCAD の中で動くスクリプトは別に 3.11 で検査する（.pre-commit-config.yaml の mypy-freecad）
+exclude = ["^src/karakuri/infra/freecad/scripts/"]
+
+[[tool.mypy.overrides]]
+module = ["scipy.*"]  # 型を同梱していない
+ignore_missing_imports = true
+
+[tool.importlinter]
+root_packages = ["karakuri", "catalog", "models"]
+include_external_packages = true
+
+[[tool.importlinter.contracts]]
+name = "karakuri の層は上から下へだけ（app → infra → domain）"
+type = "layers"
+layers = ["karakuri.app", "karakuri.infra", "karakuri.domain"]
+
+[[tool.importlinter.contracts]]
+name = "karakuri は個別のモデルと外の物を知らない"
+type = "forbidden"
+source_modules = ["karakuri"]
+forbidden_modules = ["catalog", "models"]
+
+[[tool.importlinter.contracts]]
+name = "外の物の寸法は値の型だけを使う"
+type = "forbidden"
+source_modules = ["catalog"]
+forbidden_modules = ["models", "karakuri.app", "karakuri.infra"]
+
+[[tool.importlinter.contracts]]
+name = "モデルは道具の実装に触れない"
+type = "forbidden"
+source_modules = ["models"]
+forbidden_modules = ["karakuri.app", "karakuri.infra"]
+
+[tool.deptry]
+known_first_party = ["karakuri", "catalog", "models"]
+# FreeCAD 同梱の Python の FreeCAD・Part などを使う（このプロジェクトの依存ではない）
+extend_exclude = ["src/karakuri/infra/freecad/scripts"]
+
+[tool.vulture]
+paths = ["src", "tests", "vulture_whitelist.py"]
+min_confidence = 60
+# catalog と各モデルの spec.py は値と判断の表。registry が走査して読む（task values・task tbd）
+exclude = ["src/catalog/", "*/src/models/*/spec.py"]
+
+[tool.pylint.main]
+disable = "all"
+enable = ["duplicate-code"]
+
+[tool.pylint.similarities]
+min-similarity-lines = 6
+ignore-imports = true
+
+[[tool.importlinter.contracts]]
+name = "モデル同士は互いを読まない"
+type = "independence"
+modules = ["models.*"]

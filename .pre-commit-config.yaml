@@ -1,0 +1,70 @@
+# コミットの前と CI で同じものを回す（task check）
+repos:
+  - repo: https://github.com/pre-commit/pre-commit-hooks
+    rev: v5.0.0
+    hooks:
+      - id: check-yaml
+      - id: check-toml
+      - id: check-merge-conflict
+      - id: end-of-file-fixer
+      - id: trailing-whitespace
+      - id: check-added-large-files
+        args: ["--maxkb=512"]
+
+  - repo: local
+    hooks:
+      - id: ruff
+        name: ruff
+        language: system
+        types: [python]
+        entry: uv run ruff check --force-exclude
+      - id: ruff-format
+        name: ruff format
+        language: system
+        types: [python]
+        entry: uv run ruff format --check --force-exclude
+      - id: mypy
+        name: mypy
+        language: system
+        types: [python]
+        pass_filenames: false
+        entry: uv run mypy
+      - id: mypy-freecad
+        name: mypy（FreeCAD の中・3.11）
+        language: system
+        files: ^src/karakuri/infra/freecad/scripts/
+        types: [python]
+        pass_filenames: false
+        entry: >-
+          uv run mypy --config-file= --python-version 3.11 --strict
+          --ignore-missing-imports --no-error-summary src/karakuri/infra/freecad/scripts
+      - id: import-linter
+        name: import-linter
+        language: system
+        types: [python]
+        pass_filenames: false
+        entry: uv run lint-imports --no-cache
+      - id: deptry
+        name: deptry
+        language: system
+        types: [python]
+        pass_filenames: false
+        entry: uv run deptry src
+      - id: vulture
+        name: vulture
+        language: system
+        types: [python]
+        pass_filenames: false
+        entry: uv run vulture
+      - id: pylint-duplicates
+        name: pylint（重複）
+        language: system
+        types: [python]
+        pass_filenames: false
+        entry: uv run pylint src tests
+      - id: repo-rules
+        name: リポジトリの規則（tests/repo）
+        language: system
+        pass_filenames: false
+        always_run: true
+        entry: uv run pytest -q -p no:cacheprovider -n 0 tests/repo

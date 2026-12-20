@@ -121,3 +121,13 @@ tasks:
     desc: "README の台帳を書き直す。モデルごとに絵を撮り（部品が変わったときだけ）、刷る時間と重さを docs/models/ に写す"
     cmds:
       - uv run python -m karakuri.app.readme
+
+  makerworld:
+    desc: "MakerWorld に載せる一式を build/<モデル>/makerworld/ に出す（task makerworld -- <モデル>）。投稿はフォームから手で"
+    cmds:
+      - uv run python -m karakuri.app.makerworld {{.CLI_ARGS}}
+
+  makerworld:open:
+    desc: "MakerWorld の一式を出してデスクトップに写し、手順書（UPLOAD.html）と説明文を開く（task makerworld:open -- <モデル>）"
+    cmds:
+      - uv run python -m karakuri.app.makerworld {{.CLI_ARGS}} --open

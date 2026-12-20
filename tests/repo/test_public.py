@@ -49,3 +49,15 @@ def test_手元のパスを置かない() -> None:
 
 def test_入口は_Taskfile_だけ() -> None:
     assert not [p for p in _files() if p.suffix == ".sh"]
+
+
+def test_写真に撮った場所や機種の記録を残さない() -> None:
+    from PIL import Image  # noqa: PLC0415  写真のある時だけ読む
+
+    found = []
+    for p in _files():
+        if p.suffix.lower() in {".jpg", ".jpeg", ".png"}:
+            with Image.open(p) as image:
+                if image.getexif():
+                    found.append(str(p.relative_to(ROOT)))
+    assert not found

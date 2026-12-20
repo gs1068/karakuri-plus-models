@@ -3,6 +3,7 @@
 from catalog import abs_molded, bambu_abs, macbook_pro_14, workshop
 from karakuri.domain.checks.strength import Limits
 from karakuri.domain.decision import LENGTH_STEP, OUTLINE_STEP, Choice, Status
+from karakuri.domain.listing import Listing
 from karakuri.domain.make.fdm import Material, Placed, Plate, Rules, Support, SupportShape
 from karakuri.domain.model import Model
 
@@ -12,6 +13,29 @@ MODEL = Model(
     "正面からは何も見えない",
     fits=("Apple Studio Display・傾き調整スタンド（高さ調整なし）", "MacBook Pro 14 インチ"),
     category="机まわり",
+)
+
+LISTING = Listing(
+    title="Hidden MacBook Shelf for Apple Studio Display",
+    summary="Hooks onto the column of the Studio Display stand and holds a closed MacBook upright "
+    "behind the screen. Nothing shows from the front, and the cables stay short.",
+    fits=(
+        "Apple Studio Display with the tilt-adjustable stand (not height-adjustable)",
+        "MacBook Pro 14-inch (closed)",
+    ),
+    steps=(
+        "Slide the left half onto the stand from the left side. The hook rests on the hinge "
+        "and the clasp wraps the left edge of the column.",
+        "Slide the right half in from the right, raised a little along the column, until its "
+        "holes sit over the pins of the left half. Lower it onto the pins.",
+        "Stand the closed MacBook in the slot, long edge down.",
+    ),
+    notes=(
+        "Print in ABS with the enclosure closed, and keep the room ventilated.",
+        "The clasps fit the column with no clearance. If a clasp is too tight, sand its inner face "
+        "lightly.",
+    ),
+    tags=("Studio Display", "MacBook", "desk setup", "stand", "cable management"),
 )
 
 HIDDEN = Choice(

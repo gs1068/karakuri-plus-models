@@ -11,7 +11,7 @@ import math
 import shutil
 from dataclasses import dataclass
 from pathlib import Path
-from typing import Final
+from typing import TYPE_CHECKING, Final
 
 import numpy as np
 import trimesh
@@ -26,7 +26,9 @@ from karakuri.domain.make.given import settle
 from karakuri.domain.solid.scene import Placed
 from karakuri.domain.solid.space import Vec3
 from karakuri.infra.render.figure import draw
-from karakuri.infra.render.studio import Piece, shoot
+
+if TYPE_CHECKING:
+    from karakuri.infra.render.studio import Piece
 
 ROOT: Final = Path(__file__).resolve().parents[3]
 README: Final = ROOT / "README.md"
@@ -109,6 +111,8 @@ def _placed(t: Placed, build: Path) -> trimesh.Trimesh:
 
 def shots(model: str, build: Path = BUILD) -> list[Piece]:
     """部品の写真風の絵に撮る物。組み上がりがあればその置き方で、無ければ横に並べる。"""
+    from karakuri.infra.render.studio import Piece  # noqa: PLC0415  Mitsuba は読むだけで LLVM の初期化を出力する
+
     p = parts(model)
     out = build / model
     if p.scene is None:
@@ -132,6 +136,8 @@ def collect(model: str, build: Path = BUILD, docs: Path = DOCS) -> None:
     record = here / RECORD
     old = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
     if old.get("stamp") != stamp or not all((here / n).exists() for n in (USAGE, PARTS, THUMB)):
+        from karakuri.infra.render.studio import shoot  # noqa: PLC0415  撮るときだけ Mitsuba を読む
+
         shoot(shots(model, build), here / PARTS)
         if p.usage is not None:
             draw(p.usage, here / USAGE)

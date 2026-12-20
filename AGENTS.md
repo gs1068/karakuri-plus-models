@@ -18,3 +18,9 @@
 ## 応答
 
 日本語で応答する。
+
+## 手順（スキル）
+
+決まった作業の手順は `.agents/skills/<名前>/SKILL.md` にある（Claude Code は `.claude/skills` から同じものを読む）。
+
+- `publish-model`: MakerWorld に出す（英語の紹介文・実物の写真・投稿の一式と手順書）

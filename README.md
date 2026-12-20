@@ -16,7 +16,8 @@
 |:-:|---|---|:-:|
 | <a href="docs/models/macbook_shelf/"><img src="docs/models/macbook_shelf/thumb.jpg" width="120" alt="ディスプレイ裏の MacBook 棚"></a> | **[ディスプレイ裏の MacBook 棚](docs/models/macbook_shelf/)** `印刷できる`<br><sub>Studio Display のスタンドの柱に掛け、閉じた MacBook を画面の裏に立てて隠す。正面からは何も見えない</sub> | Apple Studio Display・傾き調整スタンド（高さ調整なし）<br>MacBook Pro 14 インチ | ABS<br>2&nbsp;h&nbsp;33&nbsp;m<br>76&nbsp;g |
 
-<sub>印刷の時間と重さは Bambu Studio のスライスの見積もり。図と絵は形のデータから描いたもので、写真ではない。</sub>
+<sub>印刷の時間と重さは Bambu Studio のスライスの見積もり。
+図と絵は形のデータから描いたもので、写真ではない。</sub>
 
 ## 作り方
 

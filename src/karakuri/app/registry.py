@@ -10,6 +10,7 @@ from types import ModuleType
 from typing import Final
 
 from karakuri.domain.decision import Choice, Entry, Fact, Open
+from karakuri.domain.figure import Figure
 from karakuri.domain.make.fdm import Fdm
 from karakuri.domain.make.given import entries_in
 from karakuri.domain.make.metal import Metal
@@ -132,17 +133,23 @@ class Parts:
 
     recipes: tuple[Recipe, ...]
     scene: Scene | None
+    usage: Figure | None = None
 
 
 def parts(model: str, package: str = "models") -> Parts:
-    """`PARTS`（Recipe の並び）と `SCENE`（任意）。"""
+    """`PARTS`（Recipe の並び）と `SCENE`（任意）と `USAGE`（使い方の図・任意）。"""
     mod = importlib.import_module(f"{package}.{model}.parts")
     if not hasattr(mod, "PARTS"):
         msg = f"{package}.{model}.parts に PARTS が無い"
         raise TypeError(msg)
     recipes = tuple(mod.PARTS)
     scene = mod.SCENE if hasattr(mod, "SCENE") else None
-    if not all(isinstance(r, Recipe) for r in recipes) or not isinstance(scene, Scene | None):
-        msg = f"{package}.{model}.parts の PARTS は Recipe の並び、SCENE は Scene"
+    usage = getattr(mod, "USAGE", None)
+    if (
+        not all(isinstance(r, Recipe) for r in recipes)
+        or not isinstance(scene, Scene | None)
+        or not isinstance(usage, Figure | None)
+    ):
+        msg = f"{package}.{model}.parts の PARTS は Recipe の並び、SCENE は Scene、USAGE は Figure"
         raise TypeError(msg)
-    return Parts(recipes, scene)
+    return Parts(recipes, scene, usage)

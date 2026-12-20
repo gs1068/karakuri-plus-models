@@ -8,7 +8,10 @@ from karakuri.domain.model import Model
 
 MODEL = Model(
     title="ディスプレイ裏の MacBook 棚",
-    summary="傾き調整スタンドの柱に掛け、閉じた MacBook を壁ぎわに立てて隠す",
+    summary="Studio Display のスタンドの柱に掛け、閉じた MacBook を画面の裏に立てて隠す。"
+    "正面からは何も見えない",
+    fits=("Apple Studio Display・傾き調整スタンド（高さ調整なし）", "MacBook Pro 14 インチ"),
+    category="机まわり",
 )
 
 HIDDEN = Choice(

@@ -64,7 +64,7 @@ class Allowed:
 
 @dataclass(frozen=True, slots=True)
 class Look:
-    """見せるときの色（0〜1）と透け（%）。"""
+    """CAD で見せる色（0〜1）と透け（%）。"""
 
     label: str
     color: tuple[float, float, float]

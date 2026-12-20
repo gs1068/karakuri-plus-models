@@ -15,6 +15,7 @@ from typing import Final
 
 import numpy as np
 import trimesh
+from PIL import Image
 from scipy.spatial.transform import Rotation
 
 from karakuri.app.cad import BUILD
@@ -23,15 +24,26 @@ from karakuri.app.registry import make, models, opens, parts
 from karakuri.domain.make.fdm import Fdm
 from karakuri.domain.make.given import settle
 from karakuri.domain.solid.scene import Placed
+from karakuri.domain.solid.space import Vec3
+from karakuri.infra.render.figure import draw
 from karakuri.infra.render.studio import Piece, shoot
 
 ROOT: Final = Path(__file__).resolve().parents[3]
 README: Final = ROOT / "README.md"
 DOCS: Final = ROOT / "docs" / "models"
+USAGE: Final = "usage.jpg"
+"""使い方の図（無ければ部品の絵の写し）。"""
+PARTS: Final = "parts.jpg"
+THUMB: Final = "thumb.jpg"
+"""台帳の小さな絵（部品の絵を縮めたもの。使い方の図は縮めると読めない）。"""
+RECORD: Final = "print.json"
+PAGE: Final = "README.md"
+THUMB_WIDTH: Final = 240
+"""px。"""
 GAP: Final = 20.0
 """mm。組み上がりの無いモデルの部品を並べて撮るときの間。"""
-COLUMNS: Final = 2
-"""台帳の 1 行に並べるモデルの数。"""
+OTHER: Final = "その他"
+"""分類の無いモデルの見出し。"""
 PRESETS: Final = "src/karakuri/infra/bambu/presets"
 LICENSES: Final = "".join(
     f"- {line}\n"
@@ -46,11 +58,13 @@ LICENSES: Final = "".join(
 
 @dataclass(frozen=True, slots=True)
 class Card:
-    """台帳の 1 枚。"""
+    """台帳の 1 行とモデルのページ。"""
 
     model: str
     title: str
     summary: str
+    category: str
+    fits: tuple[str, ...]
     material: str
     seconds: float
     grams: float
@@ -58,66 +72,91 @@ class Card:
     open: int
     """未決（【TBD】）の数。"""
 
+    @property
+    def time(self) -> str:
+        """刷る時間。"""
+        hours, minutes = divmod(round(self.seconds / 60), 60)
+        return f"{hours}&nbsp;h&nbsp;{minutes:02d}&nbsp;m"
 
-def _stamp(stls: list[Path]) -> str:
-    h = hashlib.sha256()
+    @property
+    def state(self) -> str:
+        """印刷できるか。"""
+        return "設計中" if self.open else "印刷できる"
+
+
+def _stamp(stls: list[Path], extra: str) -> str:
+    h = hashlib.sha256(extra.encode())
     for p in stls:
         h.update(p.name.encode() + b"\0" + p.read_bytes())
     return h.hexdigest()
 
 
-def _matrix(placed: Placed) -> tuple[tuple[float, ...], ...]:
-    m = np.eye(4)
-    if placed.rotation is not None:
-        r = placed.rotation
-        axis = np.array([r.axis.x, r.axis.y, r.axis.z])
-        turn = axis / np.linalg.norm(axis) * math.radians(r.degrees)
-        m[:3, :3] = Rotation.from_rotvec(turn).as_matrix()
-    m[:3, 3] = [placed.at.x, placed.at.y, placed.at.z]
-    return tuple(tuple(float(v) for v in row) for row in m)
+def _vec(v: Vec3) -> np.ndarray:
+    return np.array([v.x, v.y, v.z])
 
 
-def pieces(model: str, build: Path = BUILD) -> list[Piece]:
-    """撮る部品。組み上がりがあればその置き方で、無ければ横に並べる。"""
+def _placed(t: Placed, build: Path) -> trimesh.Trimesh:
+    m = trimesh.load_mesh(build / f"{t.part}.stl")
+    move = np.eye(4)
+    if t.rotation is not None:
+        axis = _vec(t.rotation.axis)
+        turn = axis / np.linalg.norm(axis) * math.radians(t.rotation.degrees)
+        move[:3, :3] = Rotation.from_rotvec(turn).as_matrix()
+    move[:3, 3] = _vec(t.at)
+    m.apply_transform(move)
+    return m
+
+
+def shots(model: str, build: Path = BUILD) -> list[Piece]:
+    """部品の写真風の絵に撮る物。組み上がりがあればその置き方で、無ければ横に並べる。"""
     p = parts(model)
-    if p.scene is not None:
-        placed = [t for t in p.scene.things if isinstance(t, Placed)]
-        return [Piece(build / model / f"{t.part}.stl", _matrix(t)) for t in placed]
-    found, x = [], 0.0
-    for r in p.recipes:
-        stl = build / model / f"{r.name}.stl"
-        lo, hi = trimesh.load_mesh(stl).bounds
-        move = np.eye(4)
-        move[0, 3] = x - lo[0]
-        found.append(Piece(stl, tuple(tuple(float(v) for v in row) for row in move)))
-        x += hi[0] - lo[0] + GAP
-    return found
+    out = build / model
+    if p.scene is None:
+        found, x = [], 0.0
+        for r in p.recipes:
+            m = trimesh.load_mesh(out / f"{r.name}.stl")
+            m.apply_translation([x - m.bounds[0][0], 0.0, 0.0])
+            found.append(Piece(m))
+            x += m.extents[0] + GAP
+        return found
+    return [Piece(_placed(t, out)) for t in p.scene.things if isinstance(t, Placed)]
 
 
 def collect(model: str, build: Path = BUILD, docs: Path = DOCS) -> None:
-    """`build/` から絵と刷る時間・重さを `docs/models/` に写す。部品が変わったときだけ撮り直す。"""
-    shots = pieces(model, build)
-    stamp = _stamp([s.stl for s in shots])
-    record = docs / f"{model}.json"
-    image = docs / f"{model}.jpg"
+    """`build/` から絵と刷る時間・重さを `docs/models/<モデル>/` に写す。形が変わったときだけ撮り直す。"""
+    p = parts(model)
+    stls = [build / model / f"{r.name}.stl" for r in p.recipes]
+    stamp = _stamp(stls, repr(p.usage))
+    here = docs / model
+    here.mkdir(parents=True, exist_ok=True)
+    record = here / RECORD
     old = json.loads(record.read_text(encoding="utf-8")) if record.exists() else {}
-    if old.get("stamp") != stamp or not image.exists():
-        shoot(shots, image)
+    if old.get("stamp") != stamp or not all((here / n).exists() for n in (USAGE, PARTS, THUMB)):
+        shoot(shots(model, build), here / PARTS)
+        if p.usage is not None:
+            draw(p.usage, here / USAGE)
+        else:
+            shutil.copyfile(here / PARTS, here / USAGE)
+        with Image.open(here / PARTS) as image:
+            image.thumbnail((THUMB_WIDTH, THUMB_WIDTH * 2))
+            image.save(here / THUMB, quality=85)
     printed = json.loads((build / model / SUMMARY).read_text(encoding="utf-8"))
     data = {"stamp": stamp, **printed}
     record.write_text(json.dumps(data, indent=2) + "\n", encoding="utf-8")
 
 
 def card(model: str, docs: Path = DOCS) -> Card:
-    """値と `docs/models/` からの 1 枚。"""
+    """値と `docs/models/<モデル>/` からの 1 枚。"""
     m = models()[model]
     method = make(model)
     material = str(settle(method.material)).upper() if isinstance(method, Fdm) else "—"
-    printed = json.loads((docs / f"{model}.json").read_text(encoding="utf-8"))
+    printed = json.loads((docs / model / RECORD).read_text(encoding="utf-8"))
     return Card(
         model,
         m.title,
         m.summary,
+        m.category or OTHER,
+        m.fits,
         material,
         float(printed["seconds"]),
         float(printed["grams"]),
@@ -131,26 +170,26 @@ def listed() -> list[str]:
     return [m for m in models() if parts(m).recipes]
 
 
-def _cell(c: Card) -> str:
-    hours, minutes = divmod(round(c.seconds / 60), 60)
-    state = "設計中" if c.open else "刷れる"
+def _row(c: Card) -> str:
+    link = f"docs/models/{c.model}/"
+    thumb = f'<a href="{link}"><img src="{link}{THUMB}" width="120" alt="{c.title}"></a>'
+    fits = "<br>".join(c.fits) or "—"
+    made = "<br>".join((c.material, c.time, f"{c.grams:.0f}&nbsp;g"))
     return (
-        f'<td width="50%" valign="top">\n'
-        f'<img src="docs/models/{c.model}.jpg" alt="{c.title}">\n\n'
-        f"**{c.title}**<br>\n"
-        f"<sub>{c.summary}</sub>\n\n"
-        f"`{c.material}` `{hours} h {minutes:02d} m` `{c.grams:.0f} g` `部品 {c.pieces}` `{state}`\n"
-        f"</td>"
+        f"| {thumb} | **[{c.title}]({link})** `{c.state}`<br><sub>{c.summary}</sub> "
+        f"| {fits} | {made} |"
     )
 
 
-def text(cards: list[Card]) -> str:
-    """README の全文。"""
-    rows = []
-    for i in range(0, len(cards), COLUMNS):
-        cells = [_cell(c) for c in cards[i : i + COLUMNS]]
-        rows.append("<tr>\n" + "\n".join(cells) + "\n</tr>")
-    table = "<table>\n" + "\n".join(rows) + "\n</table>" if rows else "まだ無い。"
+def ledger(cards: list[Card]) -> str:
+    """README の全文。分類ごとに 1 行 1 モデルの表。"""
+    sections = []
+    for category in dict.fromkeys(c.category for c in sorted(cards, key=lambda c: c.category)):
+        rows = "\n".join(_row(c) for c in cards if c.category == category)
+        sections.append(
+            f"### {category}\n\n| | モデル | 対応機種 | 印刷 |\n|:-:|---|---|:-:|\n{rows}\n"
+        )
+    body = "\n".join(sections) or "まだ無い。\n"
     return f"""<div align="center">
 
 # KARAKURI + models
@@ -159,11 +198,12 @@ def text(cards: list[Card]) -> str:
 
 </div>
 
-## モデル
+## 台帳
 
-{table}
+名前を押すと、使い方の図・部品の絵・印刷の条件が見られる。
 
-<sub>時間と重さは Bambu Studio のスライスの見積もり。絵は形のデータから撮ったもので、写真ではない。</sub>
+{body}
+<sub>印刷の時間と重さは Bambu Studio のスライスの見積もり。図と絵は形のデータから描いたもので、写真ではない。</sub>
 
 ## 作り方
 
@@ -172,7 +212,7 @@ task setup                  # 依存を入れる
 task cad -- <モデル>        # FreeCAD で形を組む（build/<モデル>/ に STL・STEP・FCStd）
 task strength -- <モデル>   # 掛けて使う部品の強度
 task print -- <モデル>      # 刷る条件の入った 3MF と .gcode.3mf
-task readme                 # この台帳を書き直す
+task readme                 # この台帳とモデルのページを書き直す
 ```
 
 1 モデルは `src/models/<名前>/` の `spec.py`（値と判断）と `parts.py`（形）。
@@ -183,16 +223,54 @@ task readme                 # この台帳を書き直す
 {LICENSES}"""
 
 
+def page(c: Card) -> str:
+    """モデルのページの全文。"""
+    fits = "".join(f"- {f}\n" for f in c.fits) or "- —\n"
+    return f"""[← 台帳](../../../README.md)
+
+# {c.title}
+
+{c.summary}
+
+<img src="{USAGE}" alt="{c.title}の使い方">
+
+## 対応機種
+
+{fits}
+## 部品
+
+<img src="{PARTS}" alt="{c.title}の部品">
+
+| 素材 | 時間 | 重さ | 部品 | 状態 |
+|:-:|:-:|:-:|:-:|:-:|
+| {c.material} | {c.time} | {c.grams:.0f}&nbsp;g | {c.pieces} | {c.state} |
+
+## 作り方
+
+```bash
+task cad -- {c.model}
+task print -- {c.model}
+```
+
+形と値は [`src/models/{c.model}/`](../../../src/models/{c.model}/)。
+
+<sub>モデルは [CC BY-NC-SA 4.0](../../../LICENSE-MODELS)。個人での利用と改造は自由、商用は不可。</sub>
+"""
+
+
 def main() -> None:
-    """全部のモデルを写して README を書く。"""
+    """全部のモデルを写して、README とモデルのページを書く。"""
     DOCS.mkdir(parents=True, exist_ok=True)
     names = listed()
     for model in names:
         collect(model)
-    for stale in DOCS.glob("*"):
-        if stale.stem not in names:
+    for stale in DOCS.iterdir():
+        if stale.name not in names:
             stale.unlink() if stale.is_file() else shutil.rmtree(stale)
-    README.write_text(text([card(m) for m in names]), encoding="utf-8")
+    cards = [card(m) for m in names]
+    for c in cards:
+        (DOCS / c.model / PAGE).write_text(page(c), encoding="utf-8")
+    README.write_text(ledger(cards), encoding="utf-8")
     print(README.relative_to(ROOT))
 
 

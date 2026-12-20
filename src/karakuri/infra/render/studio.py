@@ -1,4 +1,4 @@
-"""部品を灰色の背景の上で撮る（Mitsuba 3 のパストレース）。
+"""物を灰色の床の上で撮る（Mitsuba 3 のパストレース）。
 
 製品写真のように、上の斜めの光と後ろの光で照らす。
 """
@@ -31,10 +31,10 @@ MARGIN: Final = 1.2
 
 @dataclass(frozen=True, slots=True)
 class Piece:
-    """撮る部品。STL を `matrix`（4×4）で動かして置く。"""
+    """撮る物。`frame` の物が画面に収まるように撮る。"""
 
-    stl: Path
-    matrix: tuple[tuple[float, ...], ...]
+    mesh: trimesh.Trimesh
+    frame: bool = True
 
 
 def _variant() -> None:
@@ -49,26 +49,22 @@ def shoot(
     toward: tuple[float, float, float] = (-1.0, -1.6, 0.9),
     size: tuple[int, int] = (1600, 1000),
     samples: int = 256,
+    margin: float = MARGIN,
 ) -> None:
-    """部品を床に置き、`toward` の向きから撮って JPEG に書く。"""
+    """物を床（いちばん低い所）に置き、`toward` の向きから撮って JPEG に書く。"""
     _variant()
-    meshes = []
-    for p in pieces:
-        m = trimesh.load_mesh(p.stl)
-        m.apply_transform(np.array(p.matrix))
-        meshes.append(m)
-    lo, hi = trimesh.util.concatenate(meshes).bounds
-    center = (lo + hi) / 2
-    lift = np.array([0.0, 0.0, (hi[2] - lo[2]) / 2])
+    lo, hi = trimesh.util.concatenate([p.mesh for p in pieces if p.frame]).bounds
+    floor = min(float(p.mesh.bounds[0][2]) for p in pieces)
+    target = (lo + hi) / 2
     radius = float(np.linalg.norm(hi - lo) / 2)
     look = np.array(toward) / np.linalg.norm(toward)
-    target = lift
-    eye = target + look * radius * MARGIN / math.sin(math.radians(FOV / 2))
+    reach = radius * margin / math.sin(math.radians(FOV / 2))
+    eye = target + look * reach
     move = mi.ScalarTransform4f
     with TemporaryDirectory() as tmp:
         shapes = {}
-        for i, m in enumerate(meshes):
-            m.apply_translation(lift - center)
+        for i, p in enumerate(pieces):
+            m = p.mesh.copy()
             m.metadata.clear()
             path = Path(tmp) / f"{i}.ply"
             m.export(path)
@@ -100,11 +96,13 @@ def shoot(
                 "sampler": {"type": "independent", "sample_count": samples},
             },
             "sky": {"type": "constant", "radiance": {"type": "rgb", "value": 0.45}},
-            "key": _light(target, np.array([-2.5, -1.5, 3.0]) * radius, radius * 0.9, 5.0),
-            "rim": _light(target, np.array([2.5, 2.0, 1.5]) * radius, radius * 0.6, 3.0),
+            "key": _light(target, _toward(look, -0.6, 1.4) * reach, reach * 0.35, 5.0),
+            "rim": _light(target, _toward(-look, 0.9, 0.8) * reach, reach * 0.25, 3.0),
             "floor": {
                 "type": "rectangle",
-                "to_world": move().scale([radius * 40, radius * 40, 1]),
+                "to_world": move()
+                .translate([0, 0, floor])
+                .scale([radius * 40, radius * 40, 1]),
                 "bsdf": {
                     "type": "principled",
                     "base_color": {"type": "rgb", "value": BACKDROP},
@@ -119,6 +117,14 @@ def shoot(
         mi.Bitmap.PixelFormat.RGB, mi.Struct.Type.UInt8, srgb_gamma=True
     )
     bitmap.write(str(out), quality=QUALITY)
+
+
+def _toward(look: np.ndarray, side: float, up: float) -> np.ndarray:
+    """カメラの向き look から、横へ side・上へ up 振った単位の向き。光を絵の外に置く。"""
+    across = np.cross([0.0, 0.0, 1.0], look)
+    v = look + side * across / np.linalg.norm(across) + np.array([0.0, 0.0, up])
+    unit: np.ndarray = v / np.linalg.norm(v)
+    return unit
 
 
 def _light(

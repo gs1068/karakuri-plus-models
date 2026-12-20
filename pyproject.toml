@@ -6,8 +6,10 @@ license = "MIT AND CC-BY-NC-SA-4.0 AND AGPL-3.0-only"
 license-files = ["LICENSE", "LICENSE-MODELS", "src/karakuri/infra/bambu/presets/NOTICE"]
 requires-python = ">=3.14"
 dependencies = [
+    "matplotlib>=3.11.2",
     "mitsuba>=3.9.1",
     "numpy>=2.5.5",
+    "pillow>=13.0.0",
     "scipy>=1.18.1",
     "shapely>=2.2.0",
     "trimesh>=5.2.5",

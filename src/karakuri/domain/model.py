@@ -9,3 +9,7 @@ class Model:
 
     title: str
     summary: str
+    fits: tuple[str, ...] = ()
+    """対応する物。"""
+    category: str = ""
+    """台帳の分類の見出し。"""

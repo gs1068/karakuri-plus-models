@@ -21,6 +21,7 @@ from karakuri.domain.checks import fem
 from karakuri.domain.checks.beam import Force, Path, Support, sizes
 from karakuri.domain.checks.strength import GRAVITY, Hold
 from karakuri.domain.decision import need
+from karakuri.domain.figure import Figure, Label, Shape, Sight, Tone
 from karakuri.domain.solid.outline import bend, ring, thicken
 from karakuri.domain.solid.recipe import Datum, Pad, Pocket, Recipe, Side
 from karakuri.domain.solid.scene import Allowed, Extrusion, Look, Placed, Scene
@@ -595,3 +596,59 @@ def _scene() -> Scene:
 
 
 SCENE: Final = _scene()
+
+
+# ── 使い方の図 ──────────────────────────────────────────────────────────────
+
+
+def _usage() -> Figure:
+    c = hinge_center()
+    r = need(HINGE_R)
+    ring_points = tuple(
+        (c[0] + r * math.cos(2 * math.pi * k / 64), c[1] + r * math.sin(2 * math.pi * k / 64))
+        for k in range(64)
+    )
+    screen = screen_outline()
+    face = screen[1][0]
+    high = screen[2][1]
+    mac = macbook_outline()
+    mac_top = ((mac[2][0] + mac[3][0]) / 2, (mac[2][1] + mac[3][1]) / 2)
+    _, cup_back, _ = cup_line()
+    left, right = -380.0, 210.0
+    return Figure(
+        caption="横から見たところ（左が壁の側）",
+        shapes=(
+            Shape(((left, -30.0), (right, -30.0), (right, 0.0), (left, 0.0)), Tone.GROUND),
+            Shape(column_outline(), Tone.STAND),
+            Shape(ring_points, Tone.HINGE),
+            Shape(screen, Tone.SCREEN),
+            Shape(mac, Tone.DEVICE),
+            Shape(outline(), Tone.PART),
+        ),
+        labels=(
+            Label("Studio Display", (screen[0][0] + 15, 330.0), (screen[0][0] + 60, 370.0)),
+            Label(
+                "スタンドの柱\n（傾き調整・高さ調整なし）",
+                (column_back(60.0) + 3, 60.0),
+                (-260.0, 40.0),
+            ),
+            Label(
+                "ヒンジの丸に掛ける",
+                (c[0] - 3, c[1] + r + 4),
+                (8.0, 445.0),
+                "right",
+                (0.97, 0.0),
+            ),
+            Label("閉じた MacBook Pro 14", (mac_top[0], mac_top[1] - 40), (-330.0, 330.0)),
+            Label("この棚（ABS・2 つ割り）", (cup_back[0], cup_back[1] - 3), (-330.0, 110.0)),
+        ),
+        sight=Sight(
+            tuple(((face + 135, z), (face + 2, z)) for z in (135.0, 165.0, 195.0)),
+            "正面から見ても\n棚も MacBook も見えない",
+            (face + 75, 85.0),
+        ),
+        bounds=(left, right, -30.0, max(high, mac_top[1]) - 8),
+    )
+
+
+USAGE: Final = _usage()
